@@ -160,6 +160,15 @@ func (l *Logger) isEnabled() bool {
 	return l.enabled.Load()
 }
 
+// Enabled reports whether l's namespace is on, that is whether Printf and the
+// other writing methods would write. It is one atomic load. Go boxes Printf's
+// variadic arguments before the call, so a disabled Printf still allocates for
+// a string or a number it is passed; a caller on a hot path tests Enabled first
+// and builds the line only when it is true.
+func (l *Logger) Enabled() bool {
+	return l.isEnabled()
+}
+
 // SetNamespaceEnabled enables/disables debug for a specific namespace
 // at runtime. Bypasses the tag list; intended for legacy callers and
 // per-test fixtures. For env-driven control, set DEBUG=<namespace> or
