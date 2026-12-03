@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 )
 
-// forceAllEnabled is set by SetEnabled(true) / Configure(true, …) so
+// forceAllEnabled is set by Configure(true, …) so
 // the legacy "turn every namespace on at runtime" toggle keeps working
 // after the tag-list rewrite. Logically equivalent to setting DEBUG=*.
 var forceAllEnabled atomic.Bool
@@ -47,7 +47,7 @@ const envVar = "DEBUG"
 const wildcardTag = "*"
 
 // TagEnabled reports whether the DEBUG env var (or a runtime override
-// set via SetEnabled/Configure) activates the supplied tag.
+// set via Configure) activates the supplied tag.
 //
 // Matching rules — in order, first match wins:
 //  1. DEBUG list contains "*"                  → all tags enabled
@@ -64,8 +64,8 @@ const wildcardTag = "*"
 // Matching is case-sensitive. Substrings like "pprof_extra" do NOT
 // enable "pprof"; only exact or prefix-wildcard matches count.
 //
-// SetEnabled(true) makes TagEnabled return true for everything; useful
-// for tests and the legacy "global on" toggle.
+// Configure(true, …) makes TagEnabled return true for everything (the
+// legacy "global on" toggle).
 func TagEnabled(tag string) bool {
 	if tag == "" {
 		return false
@@ -93,7 +93,7 @@ func TagEnabled(tag string) bool {
 
 // TagNamed reports whether the effective DEBUG list names tag itself. Unlike
 // TagEnabled it is not opened by the "*" wildcard, by a prefix wildcard such as
-// "x.*", or by the SetEnabled / Configure global toggle, so a feature gated on
+// "x.*", or by the Configure global toggle, so a feature gated on
 // it opens only when an operator writes its exact tag. It is for a surface that
 // must not open as a side effect of DEBUG=* or of a namespace-wide wildcard, such
 // as diagnostics mounted on a public router.

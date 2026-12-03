@@ -34,7 +34,7 @@ func main() {
 }
 ```
 
-A new debug feature is a file with an `init()` that calls `argus.Register(argus.Feature{Tag: "...", Desc: "...", Start: func() { ... }})`; `Start` must not block. `SetTags` replaces the tag list at run time, and `Configure`/`SetEnabled` switch every namespace on or off.
+A new debug feature is a file with an `init()` that calls `argus.Register(argus.Feature{Tag: "...", Desc: "...", Start: func() { ... }})`; `Start` must not block. `SetTags` replaces the tag list at run time (`SetTags([]string{"*"})` switches every namespace on, an empty list switches every one off, and `nil` returns to `DEBUG`), and `SetOutput` sets where the loggers write.
 
 A disabled logger's `Printf` returns at once, but Go boxes its arguments before the call, so a string or a number passed to it still allocates. On a hot path, test `Enabled()` first; a closed namespace then costs one atomic load:
 

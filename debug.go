@@ -45,27 +45,28 @@ func init() {
 //	debug.Configure(false, nil)        // legacy: silence everything regardless of DEBUG
 func Configure(enabled bool, output io.Writer) {
 	forceAllEnabled.Store(enabled)
-	mu.Lock()
-	if output != nil {
-		globalLogger = log.New(output, "", log.LstdFlags|log.Lmicroseconds)
-		for _, logger := range loggers {
-			logger.logger = globalLogger
-		}
-	}
-	mu.Unlock()
+	SetOutput(output)
 	refreshLoggers()
 }
 
-// SetEnabled flips the legacy "everything on" toggle. Equivalent to
-// setting DEBUG=* — every Logger and every registered Feature becomes
-// enabled. Use SetTags for finer-grained control.
-func SetEnabled(enabled bool) {
-	forceAllEnabled.Store(enabled)
-	refreshLoggers()
+// SetOutput replaces the debug log output destination of every Logger, the
+// ones already created and the ones New creates later. A nil output leaves the
+// destination as it is. Which namespaces write is the tag list's to decide
+// (DEBUG, or SetTags).
+func SetOutput(output io.Writer) {
+	if output == nil {
+		return
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	globalLogger = log.New(output, "", log.LstdFlags|log.Lmicroseconds)
+	for _, logger := range loggers {
+		logger.logger = globalLogger
+	}
 }
 
 // IsEnabled reports whether every namespace and feature is on: the
-// SetEnabled / Configure toggle is set, or the effective DEBUG list holds
+// Configure toggle is set, or the effective DEBUG list holds
 // "*". These are the two ways TagEnabled opens for every tag. Prefer
 // TagEnabled("<namespace>") when checking a specific feature.
 func IsEnabled() bool {
@@ -82,7 +83,7 @@ func IsEnabled() bool {
 
 // New creates (or returns the cached) namespaced debug Logger. The
 // logger is enabled iff TagEnabled(namespace) is true at call time;
-// runtime changes via SetEnabled / SetTags refresh all cached loggers'
+// runtime changes via SetTags / Configure refresh all cached loggers'
 // states. Namespace conventions:
 //
 //	"mesh.vl1", "mesh.lad", "mesh.rpc"     — dotted hierarchy
@@ -113,7 +114,7 @@ func New(namespace string) *Logger {
 
 // refreshLoggers re-evaluates each cached Logger's enabled state
 // against the current tag list (or forceAllEnabled override). Called
-// from SetEnabled, SetTags, and Configure so a runtime change takes
+// from SetTags and Configure so a runtime change takes
 // immediate effect across all existing loggers without callers needing
 // to re-call debug.New(namespace).
 func refreshLoggers() {
@@ -144,16 +145,6 @@ func (l *Logger) Println(args ...interface{}) {
 	l.logger.Printf("[DEBUG:%s] %s", l.namespace, msg)
 }
 
-// Logf is an alias for Printf
-func (l *Logger) Logf(format string, args ...interface{}) {
-	l.Printf(format, args...)
-}
-
-// Log is an alias for Println
-func (l *Logger) Log(args ...interface{}) {
-	l.Println(args...)
-}
-
 // isEnabled checks if debug is enabled for this logger.
 // Zero-cost when disabled — single atomic load, no lock.
 func (l *Logger) isEnabled() bool {
@@ -167,19 +158,6 @@ func (l *Logger) isEnabled() bool {
 // and builds the line only when it is true.
 func (l *Logger) Enabled() bool {
 	return l.isEnabled()
-}
-
-// SetNamespaceEnabled enables/disables debug for a specific namespace
-// at runtime. Bypasses the tag list; intended for legacy callers and
-// per-test fixtures. For env-driven control, set DEBUG=<namespace> or
-// DEBUG=<prefix>.* and let TagEnabled drive activation.
-func SetNamespaceEnabled(namespace string, enabled bool) {
-	mu.Lock()
-	defer mu.Unlock()
-
-	if logger, exists := loggers[namespace]; exists {
-		logger.enabled.Store(enabled)
-	}
 }
 
 // GetNamespaces returns all registered debug namespaces

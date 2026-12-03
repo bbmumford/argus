@@ -12,8 +12,7 @@ import "testing"
 func TestSetTagsNilFallsBackToDEBUG(t *testing.T) {
 	const tag = "argus.test.override"
 	t.Setenv("DEBUG", tag)
-	t.Cleanup(func() { SetTags(nil); SetEnabled(false) })
-	SetEnabled(false)
+	t.Cleanup(func() { SetTags(nil) })
 	logger := New(tag)
 
 	SetTags([]string{"argus.test.other"})

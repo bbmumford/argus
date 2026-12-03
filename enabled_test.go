@@ -16,13 +16,12 @@ import (
 // namespace, on once one does (an exact tag or its prefix pattern), off again
 // when the tag list drops it, and in step with what Printf writes each time.
 func TestEnabledFollowsTheNamespacesSwitch(t *testing.T) {
-	t.Cleanup(func() { SetTags(nil); SetEnabled(false) })
+	t.Cleanup(func() { SetTags(nil) })
 	SetTags(nil)
-	SetEnabled(false)
 	t.Setenv("DEBUG", "")
 	var buf bytes.Buffer
-	Configure(false, &buf)
-	t.Cleanup(func() { Configure(false, os.Stderr) })
+	SetOutput(&buf)
+	t.Cleanup(func() { SetOutput(os.Stderr) })
 	l := New("argus.test.enabled")
 	check := func(want bool, why string) {
 		t.Helper()

@@ -7,11 +7,10 @@ package argus
 
 import "testing"
 
-// IsEnabled reports whether every tag is on, which DEBUG=* does as fully as the SetEnabled toggle.
+// IsEnabled reports whether every tag is on: the effective DEBUG list, the env var or the SetTags override, holds "*".
 func TestIsEnabledReportsEveryTagOn(t *testing.T) {
-	t.Cleanup(func() { SetTags(nil); SetEnabled(false) })
+	t.Cleanup(func() { SetTags(nil) })
 	SetTags(nil)
-	SetEnabled(false)
 	t.Setenv("DEBUG", "pprof")
 	if IsEnabled() {
 		t.Fatal("IsEnabled with DEBUG=pprof = true, want false")
@@ -25,9 +24,9 @@ func TestIsEnabledReportsEveryTagOn(t *testing.T) {
 	if !IsEnabled() {
 		t.Fatal("IsEnabled under an override holding * = false, want true")
 	}
-	SetTags(nil)
-	SetEnabled(true)
-	if !IsEnabled() {
-		t.Fatal("IsEnabled under SetEnabled(true) = false, want true")
+	SetTags([]string{})
+	t.Setenv("DEBUG", "*")
+	if IsEnabled() {
+		t.Fatal("IsEnabled under an empty override with DEBUG=* = true, want false")
 	}
 }

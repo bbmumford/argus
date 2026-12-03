@@ -6,27 +6,31 @@ package argus
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"strings"
 	"testing"
 	"time"
 )
 
-func TestDebugLogger(t *testing.T) {
-	// Save original state
-	originalEnabled := forceAllEnabled.Load()
-	defer func() {
-		forceAllEnabled.Store(originalEnabled)
-	}()
+// everyTagOn opens every namespace through the tag list (SetTags with "*") and,
+// when out is not nil, points the loggers at it; both are restored when the test
+// ends.
+func everyTagOn(tb testing.TB, out io.Writer) {
+	tb.Helper()
+	SetTags([]string{"*"})
+	SetOutput(out)
+	tb.Cleanup(func() { SetTags(nil); SetOutput(os.Stderr) })
+}
 
+func TestDebugLogger(t *testing.T) {
 	t.Run("disabled by default without env var", func(t *testing.T) {
-		if err := os.Unsetenv("DEBUG"); err != nil {
-			t.Fatalf("os.Unsetenv: %v", err)
-		}
-		forceAllEnabled.Store(false)
+		t.Setenv("DEBUG", "")
+		SetTags(nil)
 
 		var buf bytes.Buffer
-		Configure(false, &buf)
+		SetOutput(&buf)
+		t.Cleanup(func() { SetOutput(os.Stderr) })
 
 		logger := New("test")
 		logger.Printf("test message")
@@ -38,7 +42,7 @@ func TestDebugLogger(t *testing.T) {
 
 	t.Run("enabled when configured", func(t *testing.T) {
 		var buf bytes.Buffer
-		Configure(true, &buf)
+		everyTagOn(t, &buf)
 
 		logger := New("test.namespace")
 		logger.Printf("test message: %s", "value")
@@ -53,7 +57,7 @@ func TestDebugLogger(t *testing.T) {
 	})
 
 	t.Run("namespace caching", func(t *testing.T) {
-		Configure(true, nil)
+		everyTagOn(t, nil)
 
 		logger1 := New("cached.namespace")
 		logger2 := New("cached.namespace")
@@ -65,7 +69,7 @@ func TestDebugLogger(t *testing.T) {
 
 	t.Run("multiple namespaces", func(t *testing.T) {
 		var buf bytes.Buffer
-		Configure(true, &buf)
+		everyTagOn(t, &buf)
 
 		logger1 := New("ns1")
 		logger2 := New("ns2")
@@ -84,7 +88,7 @@ func TestDebugLogger(t *testing.T) {
 
 	t.Run("println method", func(t *testing.T) {
 		var buf bytes.Buffer
-		Configure(true, &buf)
+		everyTagOn(t, &buf)
 
 		logger := New("println.test")
 		logger.Println("message", "with", "args")
@@ -101,17 +105,14 @@ func TestDebugLogger(t *testing.T) {
 }
 
 func TestIsEnabled(t *testing.T) {
-	originalEnabled := forceAllEnabled.Load()
-	defer func() {
-		forceAllEnabled.Store(originalEnabled)
-	}()
+	t.Cleanup(func() { SetTags(nil) })
 
-	SetEnabled(true)
+	SetTags([]string{"*"})
 	if !IsEnabled() {
 		t.Error("expected IsEnabled to return true")
 	}
 
-	SetEnabled(false)
+	SetTags([]string{})
 	if IsEnabled() {
 		t.Error("expected IsEnabled to return false")
 	}
@@ -119,7 +120,7 @@ func TestIsEnabled(t *testing.T) {
 
 func TestBenchmark(t *testing.T) {
 	var buf bytes.Buffer
-	Configure(true, &buf)
+	everyTagOn(t, &buf)
 
 	logger := New("benchmark.test")
 	start := time.Now()
@@ -137,7 +138,7 @@ func TestBenchmark(t *testing.T) {
 
 func TestTrace(t *testing.T) {
 	var buf bytes.Buffer
-	Configure(true, &buf)
+	everyTagOn(t, &buf)
 
 	logger := New("trace.test")
 
@@ -164,7 +165,7 @@ func TestGetNamespaces(t *testing.T) {
 	loggers = make(map[string]*Logger)
 	mu.Unlock()
 
-	Configure(true, nil)
+	everyTagOn(t, nil)
 
 	New("ns1")
 	New("ns2")
@@ -182,14 +183,14 @@ func TestDebugInfo(t *testing.T) {
 	loggers = make(map[string]*Logger)
 	mu.Unlock()
 
-	Configure(true, nil)
+	everyTagOn(t, nil)
 
 	New("info.test1")
 	New("info.test2")
 
 	info := DebugInfo()
-	if !strings.Contains(info, "Force-all enabled: true") {
-		t.Error("expected debug enabled in info")
+	if !strings.Contains(info, "DEBUG tags: [*]") {
+		t.Errorf("expected the effective tag list in info, got: %s", info)
 	}
 	if !strings.Contains(info, "info.test1") {
 		t.Error("expected namespace info.test1 in info")
@@ -200,7 +201,8 @@ func TestDebugInfo(t *testing.T) {
 }
 
 func BenchmarkLoggerDisabled(b *testing.B) {
-	Configure(false, nil)
+	SetTags([]string{})
+	b.Cleanup(func() { SetTags(nil) })
 	logger := New("bench")
 
 	b.ResetTimer()
@@ -211,7 +213,7 @@ func BenchmarkLoggerDisabled(b *testing.B) {
 
 func BenchmarkLoggerEnabled(b *testing.B) {
 	var buf bytes.Buffer
-	Configure(true, &buf)
+	everyTagOn(b, &buf)
 	logger := New("bench")
 
 	b.ResetTimer()
