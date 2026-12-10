@@ -35,20 +35,6 @@ func init() {
 	globalLogger = log.New(os.Stderr, "", log.LstdFlags|log.Lmicroseconds)
 }
 
-// Configure replaces the debug log output destination and (optionally)
-// flips the legacy global-enable switch on. The tag-list activation
-// model is the source of truth for which namespaces emit — Configure
-// is retained for back-compat with code that historically toggled all
-// debug at once.
-//
-//	debug.Configure(true, os.Stderr)   // legacy: equivalent to DEBUG=*
-//	debug.Configure(false, nil)        // legacy: silence everything regardless of DEBUG
-func Configure(enabled bool, output io.Writer) {
-	forceAllEnabled.Store(enabled)
-	SetOutput(output)
-	refreshLoggers()
-}
-
 // SetOutput replaces the debug log output destination of every Logger, the
 // ones already created and the ones New creates later. A nil output leaves the
 // destination as it is. Which namespaces write is the tag list's to decide
@@ -66,13 +52,10 @@ func SetOutput(output io.Writer) {
 }
 
 // IsEnabled reports whether every namespace and feature is on: the
-// Configure toggle is set, or the effective DEBUG list holds
-// "*". These are the two ways TagEnabled opens for every tag. Prefer
+// effective DEBUG list (the env var or the SetTags override) holds "*",
+// the way TagEnabled opens for every tag. Prefer
 // TagEnabled("<namespace>") when checking a specific feature.
 func IsEnabled() bool {
-	if forceAllEnabled.Load() {
-		return true
-	}
 	for _, t := range parsedTags() {
 		if t == wildcardTag {
 			return true
@@ -83,8 +66,7 @@ func IsEnabled() bool {
 
 // New creates (or returns the cached) namespaced debug Logger. The
 // logger is enabled iff TagEnabled(namespace) is true at call time;
-// runtime changes via SetTags / Configure refresh all cached loggers'
-// states. Namespace conventions:
+// runtime changes via SetTags refresh all cached loggers' states. Namespace conventions:
 //
 //	"mesh.vl1", "mesh.lad", "mesh.rpc"     — dotted hierarchy
 //	"endpoint.help.monitoring"             — endpoint-scoped feature
@@ -113,8 +95,8 @@ func New(namespace string) *Logger {
 }
 
 // refreshLoggers re-evaluates each cached Logger's enabled state
-// against the current tag list (or forceAllEnabled override). Called
-// from SetTags and Configure so a runtime change takes
+// against the current tag list. Called from SetTags so a runtime
+// change takes
 // immediate effect across all existing loggers without callers needing
 // to re-call debug.New(namespace).
 func refreshLoggers() {
@@ -178,7 +160,6 @@ func DebugInfo() string {
 	defer mu.Unlock()
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "Force-all enabled: %v\n", forceAllEnabled.Load())
 	fmt.Fprintf(&b, "DEBUG tags: %v\n", parsedTags())
 	fmt.Fprintf(&b, "Registered namespaces: %d\n", len(loggers))
 	for ns, logger := range loggers {
