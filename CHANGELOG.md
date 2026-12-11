@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/bbmumford/argus/compare/v0.3.0...v0.4.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* Configure is removed. Call SetOutput for the writer and SetTags([]string{"*"}) to turn every namespace on.
+
+### Code Refactoring
+
+* the tag list is argus's one enable source, and Configure with its force-all switch goes ([bce0a33](https://github.com/bbmumford/argus/commit/bce0a3383d97368b5ac466a55f09c22b5079eef8))
+
 ## [0.3.0](https://github.com/bbmumford/argus/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 
